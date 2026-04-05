@@ -1,0 +1,147 @@
+
+<style>
+  .wrap { padding: 1rem 0; font-family: var(--font-sans); }
+  .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 12px; }
+  .section-title { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 14px; }
+  .row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .row label { font-size: 14px; color: var(--color-text-secondary); min-width: 170px; }
+  .row input[type=number] { flex: 1; }
+  .row input[type=range] { flex: 1; }
+  .unit { font-size: 14px; color: var(--color-text-secondary); min-width: 40px; text-align: right; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px; }
+  .metric .mlabel { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; }
+  .metric .mval { font-size: 17px; font-weight: 500; color: var(--color-text-primary); }
+  .result-card { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .result-card .rlabel { font-size: 14px; color: var(--color-text-secondary); }
+  .result-card .rval { font-size: 26px; font-weight: 500; color: var(--color-text-primary); }
+  .bd { font-size: 13px; color: var(--color-text-secondary); display: grid; gap: 0; }
+  .bdr { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 0.5px solid var(--color-border-tertiary); }
+  .bdr:last-child { border-bottom: none; font-weight: 500; color: var(--color-text-primary); font-size: 14px; }
+  .neg { color: var(--color-text-danger); }
+  .pos { color: var(--color-text-success); }
+  .divider { height: 0.5px; background: var(--color-border-tertiary); margin: 8px 0; }
+</style>
+
+<div class="wrap">
+  <div class="card">
+    <p class="section-title">Modal & biaya toko</p>
+    <div class="row">
+      <label>Harga beli / HPP</label>
+      <input type="number" id="hpp" value="50000" min="0" step="500" />
+      <span class="unit">Rp</span>
+    </div>
+    <div class="row">
+      <label>Packaging</label>
+      <input type="number" id="pkg" value="2000" min="0" step="500" />
+      <span class="unit">Rp</span>
+    </div>
+    <div class="row">
+      <label>Biaya iklan (ads)</label>
+      <input type="number" id="ads" value="3000" min="0" step="500" />
+      <span class="unit">Rp</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="section-title">Potongan Shopee</p>
+    <div class="row">
+      <label>Biaya Administrasi</label>
+      <input type="range" id="admin" min="0" max="20" step="0.25" value="8.25"
+        oninput="document.getElementById('admin-out').textContent=parseFloat(this.value).toFixed(2)+'%'; calc()" />
+      <span class="unit" id="admin-out">8.25%</span>
+    </div>
+    <div class="row">
+      <label>Biaya Proses Pesanan</label>
+      <input type="number" id="proses" value="1250" min="0" step="50" />
+      <span class="unit">Rp</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="section-title">Target keuntungan</p>
+    <div class="row">
+      <label>Keuntungan bersih</label>
+      <input type="range" id="profit" min="1" max="200" step="1" value="20"
+        oninput="document.getElementById('profit-out').textContent=this.value+'%'; calc()" />
+      <span class="unit" id="profit-out">20%</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="section-title">Hasil perhitungan</p>
+    <div class="metrics">
+      <div class="metric">
+        <div class="mlabel">Total modal</div>
+        <div class="mval" id="m-modal">—</div>
+      </div>
+      <div class="metric">
+        <div class="mlabel">Biaya Admin</div>
+        <div class="mval" id="m-admin">—</div>
+      </div>
+      <div class="metric">
+        <div class="mlabel">Profit bersih</div>
+        <div class="mval" id="m-profit">—</div>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <span class="rlabel">Harga jual minimum</span>
+      <span class="rval" id="r-harga">—</span>
+    </div>
+
+    <div class="bd" id="bd"></div>
+  </div>
+</div>
+
+<script>
+function fmt(n) {
+  return 'Rp' + Math.round(n).toLocaleString('id-ID');
+}
+
+function calc() {
+  const hpp   = parseFloat(document.getElementById('hpp').value)    || 0;
+  const pkg   = parseFloat(document.getElementById('pkg').value)    || 0;
+  const ads   = parseFloat(document.getElementById('ads').value)    || 0;
+  const proses = parseFloat(document.getElementById('proses').value) || 0;
+  const adminPct  = parseFloat(document.getElementById('admin').value) / 100;
+  const profitPct = parseFloat(document.getElementById('profit').value) / 100;
+
+  const modal = hpp + pkg + ads;
+
+  // Harga jual harus memenuhi:
+  // hargaJual - (hargaJual * adminPct) - proses - modal = modal * profitPct
+  // hargaJual * (1 - adminPct) = modal + (modal * profitPct) + proses
+  const targetProfit = modal * profitPct;
+  const hargaJual = (modal + targetProfit + proses) / (1 - adminPct);
+
+  const adminNominal = hargaJual * adminPct;
+  const penghasilan  = hargaJual - adminNominal - proses;
+  const profitBersih = penghasilan - modal;
+
+  document.getElementById('m-modal').textContent  = fmt(modal);
+  document.getElementById('m-admin').textContent  = fmt(adminNominal);
+  document.getElementById('m-profit').textContent = fmt(profitBersih);
+  document.getElementById('r-harga').textContent  = fmt(hargaJual);
+
+  const adminPctLabel = parseFloat(document.getElementById('admin').value).toFixed(2);
+  const profitPctLabel = document.getElementById('profit').value;
+
+  document.getElementById('bd').innerHTML = `
+    <div class="bdr"><span>Subtotal Pesanan (Harga Jual)</span><span>${fmt(hargaJual)}</span></div>
+    <div class="bdr"><span class="neg">Biaya Administrasi (${adminPctLabel}%)</span><span class="neg">-${fmt(adminNominal)}</span></div>
+    <div class="bdr"><span class="neg">Biaya Proses Pesanan</span><span class="neg">-${fmt(proses)}</span></div>
+    <div class="divider"></div>
+    <div class="bdr"><span>Total Penghasilan</span><span class="pos">${fmt(penghasilan)}</span></div>
+    <div class="divider"></div>
+    <div class="bdr"><span class="neg">HPP + Packaging + Ads</span><span class="neg">-${fmt(modal)}</span></div>
+    <div class="bdr"><span>Profit Bersih (${profitPctLabel}%)</span><span class="pos">${fmt(profitBersih)}</span></div>
+  `;
+}
+
+['hpp','pkg','ads','proses'].forEach(id => {
+  document.getElementById(id).addEventListener('input', calc);
+});
+
+calc();
+</script>
